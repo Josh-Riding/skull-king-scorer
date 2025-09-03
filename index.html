@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skull King Tracker</title>
+<style>
+  body { font-family: sans-serif; padding: 1rem; background: #fafafa; }
+  h1 { text-align: center; margin-bottom: 1rem; }
+  #playerInputs input { display: block; margin-bottom: 0.5rem; width: 90%; max-width: 200px; }
+  #playersContainer { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; margin-top: 1rem; }
+  .playerCard {
+    background: #fff; padding: 1rem; border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 250px;
+    position: relative;
+  }
+  .points { position: absolute; top: 0.5rem; right: 0.5rem; font-weight: bold; }
+  h3 { margin-top: 0; }
+  .counter { display: flex; align-items: center; margin: 0.3rem 0; }
+  .counter button { width: 30px; height: 30px; margin: 0 0.5rem; }
+  .bonus { margin-top: 0.5rem; }
+  .finalScreen { text-align: center; }
+</style>
+</head>
+<body>
+
+<h1>Skull King Tracker</h1>
+
+<!-- Player setup -->
+<div id="mainScreen">
+  <div id="controls">
+    <button onclick="addPlayer()">+</button>
+    <button onclick="resetAll()">Reset</button>
+    <button id="startBtn" disabled onclick="startGame()">Start Game</button>
+  </div>
+  <div id="playerInputs"></div>
+</div>
+
+<!-- Game screen -->
+<div id="gameScreen" style="display:none;">
+  <h2>Round <span id="roundNum">1</span> of 10</h2>
+  <button onclick="nextRound()">Next Round</button>
+  <button onclick="endGame()" style="margin-left:1rem;">End Game</button>
+
+  <div id="playersContainer"></div>
+</div>
+
+<!-- Final screen -->
+<div id="finalScreen" style="display:none;">
+  <h2>Game Over</h2>
+  <div id="finalPoints"></div>
+  <button onclick="restartGame()">Restart Game</button>
+</div>
+
+<script>
+const MAX_PLAYERS = 8;
+let currentRound = 1;
+let players = JSON.parse(localStorage.getItem("players")) || [{ name: "" }, { name: "" }];
+
+// --- Player Setup Screen ---
+function save() { localStorage.setItem("players", JSON.stringify(players)); }
+
+function renderPlayerInputs() {
+  const container = document.getElementById("playerInputs");
+  container.innerHTML = "";
+  players.forEach((p,i)=>{
+    const input = document.createElement("input");
+    input.type="text";
+    input.value=p.name;
+    input.placeholder=`Player ${i+1}`;
+    input.oninput = e => { players[i].name = e.target.value; save(); updateStartButton(); };
+    container.appendChild(input);
+  });
+  updateStartButton();
+}
+
+function addPlayer() {
+  if(players.length>=MAX_PLAYERS){ alert("Max 8 players"); return; }
+  players.push({name:""});
+  renderPlayerInputs();
+}
+
+function resetAll() {
+  players=[{name:""},{name:""}];
+  renderPlayerInputs();
+}
+
+function updateStartButton() {
+  document.getElementById("startBtn").disabled = !players.every(p=>p.name.trim()!=="");
+}
+
+// --- Game Screen ---
+function startGame() {
+  const saved = JSON.parse(localStorage.getItem("gameState"));
+  if(saved) {
+    // restore from saved state
+    currentRound = saved.currentRound;
+    players = saved.players.map(p => ({
+      name: p.name, points: p.points, bids:0, tricks:0,
+      bonus:{standard14:0, black14:0, mermaids:0, pirates:0, skull:0}
+    }));
+  } else {
+    // fresh game
+    players = players.map(p => ({
+      name: p.name, points:0, bids:0, tricks:0,
+      bonus:{standard14:0, black14:0, mermaids:0, pirates:0, skull:0}
+    }));
+  }
+
+  document.getElementById("mainScreen").style.display="none";
+  document.getElementById("gameScreen").style.display="block";
+  document.getElementById("roundNum").textContent = currentRound;
+  renderPlayers();
+}
+
+function renderPlayers() {
+  const container = document.getElementById("playersContainer");
+  container.innerHTML = "";
+  players.forEach((p, i) => {
+    const card = document.createElement("div");
+    card.className = "playerCard";
+
+    card.innerHTML = `
+      <div class="points">Points: ${p.points}</div>
+      <h3>${p.name}</h3>
+      <div class="counter">Bids: <button onclick="changeCounter(${i},'bids',-1)">-</button><span>${p.bids}</span><button onclick="changeCounter(${i},'bids',1)">+</button></div>
+      <div class="counter">Tricks: <button onclick="changeCounter(${i},'tricks',-1)">-</button><span>${p.tricks}</span><button onclick="changeCounter(${i},'tricks',1)">+</button></div>
+
+      <button onclick="toggleBonus(${i})" style="margin-top:0.5rem;">${p.bonusVisible ? 'Hide' : 'Show'} Bonus Points</button>
+
+      <div class="bonus" id="bonus-${i}" style="display:${p.bonusVisible ? 'block' : 'none'}; margin-top:0.5rem;">
+        <div class="counter">Standard 14s: <button onclick="changeBonus(${i},'standard14',-1)">-</button><span>${p.bonus.standard14}</span><button onclick="changeBonus(${i},'standard14',1)">+</button></div>
+        <div class="counter">Black 14s: <button onclick="changeBonus(${i},'black14',-1)">-</button><span>${p.bonus.black14}</span><button onclick="changeBonus(${i},'black14',1)">+</button></div>
+        <div class="counter">Mermaids Captured: <button onclick="changeBonus(${i},'mermaids',-1)">-</button><span>${p.bonus.mermaids}</span><button onclick="changeBonus(${i},'mermaids',1)">+</button></div>
+        <div class="counter">Pirates Captured: <button onclick="changeBonus(${i},'pirates',-1)">-</button><span>${p.bonus.pirates}</span><button onclick="changeBonus(${i},'pirates',1)">+</button></div>
+        <div class="counter">Skull King Captured: <button onclick="changeBonus(${i},'skull',-1)">-</button><span>${p.bonus.skull}</span><button onclick="changeBonus(${i},'skull',1)">+</button></div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+// toggle function
+function toggleBonus(i) {
+  players[i].bonusVisible = !players[i].bonusVisible;
+  renderPlayers();
+}
+
+function changeCounter(i, type, delta) {
+  if(type === "tricks" && delta > 0) {
+    const totalTricks = players.reduce((sum, p) => sum + p.tricks, 0);
+    const cardsDealt = currentRound;
+    if(totalTricks >= cardsDealt) {
+      alert(`Only ${cardsDealt} tricks total can be won this round`);
+      return;
+    }
+    // prevent incrementing beyond remaining tricks
+    if(players[i].tricks + 1 + totalTricks - players[i].tricks > cardsDealt) return;
+  }
+
+  players[i][type] = Math.max(0, players[i][type] + delta);
+  renderPlayers();
+}
+
+
+function changeBonus(i,type,delta){
+  players[i].bonus[type]=Math.max(0,players[i].bonus[type]+delta);
+  renderPlayers();
+}
+
+// --- Round Calculation ---
+function calculateRoundPoints(cardsDealt){
+  players.forEach(p=>{
+    let roundScore=0;
+    if(p.bids===0){
+      if(p.tricks===0) roundScore+=cardsDealt*10;
+      else roundScore-=cardsDealt*10;
+    } else {
+      if(p.tricks===p.bids) roundScore+=p.tricks*20;
+      else roundScore-=Math.abs(p.tricks-p.bids)*10;
+    }
+    // Bonus points
+    roundScore += (p.bonus.standard14||0)*10;
+    roundScore += (p.bonus.black14||0)*20;
+    roundScore += (p.bonus.mermaids||0)*20;
+    roundScore += (p.bonus.pirates||0)*30;
+    roundScore += (p.bonus.skull||0)*40;
+
+    p.points += roundScore;
+    // Reset round-specific counters
+    p.bids=0; p.tricks=0;
+    p.bonus={standard14:0, black14:0, mermaids:0, pirates:0, skull:0};
+  });
+}
+
+// --- Next Round / Final ---
+function nextRound() {
+  const cardsDealt = currentRound; // round number = cards dealt
+  calculateRoundPoints(cardsDealt);
+  currentRound++;
+  saveGameState(); // save after calculation
+
+  if(currentRound>10){
+    showFinalScreen();
+  } else {
+    document.getElementById("roundNum").textContent=currentRound;
+    renderPlayers();
+  }
+}
+
+function endGame() {
+  if (confirm("Are you sure you want to end the game? All your progress will be lost.")) {
+    currentRound = 1;
+    localStorage.removeItem("gameState");
+    players = JSON.parse(localStorage.getItem("players")) || [{name:""}, {name:""}];
+    document.getElementById("gameScreen").style.display = "none";
+    document.getElementById("mainScreen").style.display = "block";
+    renderPlayerInputs();
+  }
+}
+
+
+function showFinalScreen(){
+  document.getElementById("gameScreen").style.display="none";
+  document.getElementById("finalScreen").style.display="block";
+
+  const finalDiv=document.getElementById("finalPoints");
+  finalDiv.innerHTML="";
+
+  // sort players descending by points
+  const sorted = [...players].sort((a,b)=>b.points-a.points);
+  sorted.forEach((p,i)=>{
+    const div = document.createElement("div");
+    div.textContent = `${i+1}. ${p.name} - ${p.points} points`;
+    finalDiv.appendChild(div);
+  });
+}
+function restartGame(){
+  currentRound=1;
+  localStorage.removeItem("gameState");
+  document.getElementById("finalScreen").style.display="none";
+  document.getElementById("mainScreen").style.display="block";
+  resetAll();
+}
+
+function saveGameState() {
+  const state = {
+    currentRound,
+    players: players.map(p => ({ name: p.name, points: p.points })) // only save totals
+  };
+  localStorage.setItem("gameState", JSON.stringify(state));
+}
+
+
+// --- Initial load ---
+const savedGame = JSON.parse(localStorage.getItem("gameState"));
+if(savedGame && savedGame.players && savedGame.players.length > 0) {
+  // restore game screen if a game is in progress
+  currentRound = savedGame.currentRound;
+  players = savedGame.players.map(p => ({
+    name: p.name,
+    points: p.points,
+    bids: 0,
+    tricks: 0,
+    bonus: {standard14:0, black14:0, mermaids:0, pirates:0, skull:0}
+  }));
+
+  document.getElementById("mainScreen").style.display = "none";
+  document.getElementById("gameScreen").style.display = "block";
+  document.getElementById("roundNum").textContent = currentRound;
+  renderPlayers();
+} else {
+  // no game in progress, show home screen
+  renderPlayerInputs();
+}
+
+</script>
+</body>
+</html>
