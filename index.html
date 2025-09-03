@@ -64,14 +64,38 @@ function renderPlayerInputs() {
   const container = document.getElementById("playerInputs");
   container.innerHTML = "";
   players.forEach((p,i)=>{
+    const div = document.createElement("div");
+    div.style.display = "flex";
+    div.style.alignItems = "center";
+    div.style.marginBottom = "0.5rem";
+
     const input = document.createElement("input");
     input.type="text";
     input.value=p.name;
     input.placeholder=`Player ${i+1}`;
     input.oninput = e => { players[i].name = e.target.value; save(); updateStartButton(); };
-    container.appendChild(input);
+    input.style.flex = "1"; // take remaining width
+
+    const removeBtn = document.createElement("button");
+    removeBtn.textContent = "×";
+    removeBtn.style.marginLeft = "0.5rem";
+    removeBtn.onclick = () => removePlayer(i);
+
+    div.appendChild(input);
+    div.appendChild(removeBtn);
+    container.appendChild(div);
   });
   updateStartButton();
+}
+
+function removePlayer(index) {
+  if(players.length <= 2){ 
+    alert("Need at least 2 players"); 
+    return; 
+  }
+  players.splice(index, 1);
+  renderPlayerInputs();
+  save();
 }
 
 function addPlayer() {
