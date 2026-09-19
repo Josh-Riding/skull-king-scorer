@@ -140,18 +140,27 @@ h1, h2 { font-family: "Fraunces", Georgia, serif; }
 .score-preview .gain { color: var(--green); }
 .score-preview .loss { color: var(--red); }
 
-.kraken-card { margin-top: .85rem; border: 1px solid var(--line); border-radius: .9rem; background: rgba(5, 25, 40, .72); transition: border-color .2s, background .2s; }
-.kraken-card.active { border-color: rgba(241, 185, 74, .55); background: rgba(71, 49, 30, .4); }
-.kraken-card button { display: grid; grid-template-columns: 2.25rem 1fr auto; align-items: center; gap: .65rem; width: 100%; padding: .78rem .85rem; border: 0; color: var(--cream); background: transparent; text-align: left; }
-.kraken-icon { display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border: 1px solid var(--line); border-radius: 50%; color: #77afbd; }
-.kraken-card strong, .kraken-card small { display: block; }
-.kraken-card strong { font-size: .77rem; }
-.kraken-card small { margin-top: .12rem; color: var(--muted); font-size: .65rem; }
-.kraken-card i { padding: .3rem .45rem; border-radius: .35rem; color: var(--muted); background: rgba(255,255,255,.05); font: 500 .56rem "DM Mono", monospace; font-style: normal; }
-.kraken-card.active i { color: var(--gold); background: rgba(241, 185, 74, .12); }
 .round-actions { position: sticky; bottom: 0; z-index: 2; margin-top: .75rem; padding: 1.05rem 0 .2rem; background: linear-gradient(transparent, var(--navy-950) 28%); }
 .assignment { margin-bottom: .5rem; color: var(--muted); text-align: center; font-size: .68rem; }
 .assignment.ready { color: var(--green); }
+
+.modal {
+  width: min(calc(100% - 2rem), 25rem);
+  padding: 1.4rem;
+  border: 1px solid rgba(135, 190, 207, .28);
+  border-radius: 1.1rem;
+  color: var(--cream);
+  background: linear-gradient(150deg, #10354d, #071b2c 75%);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .6);
+}
+.modal::backdrop { background: rgba(1, 9, 16, .78); backdrop-filter: blur(5px); }
+.modal-icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; margin-bottom: 1.2rem; border: 1px solid rgba(241,185,74,.42); border-radius: 50%; color: var(--gold); background: rgba(241,185,74,.07); font-size: 1.25rem; }
+.modal h2 { margin: .4rem 0 .65rem; font-size: 1.8rem; }
+.modal > p:not(.kicker) { color: var(--muted); font-size: .79rem; line-height: 1.6; }
+.modal-actions { display: grid; gap: .6rem; margin-top: 1.35rem; }
+.secondary, .danger-button { min-height: 3rem; border-radius: .75rem; font-weight: 800; }
+.secondary { border: 1px solid var(--line); color: var(--cream); background: rgba(255,255,255,.04); }
+.danger-button { border: 1px solid rgba(255,145,125,.3); color: var(--red); background: rgba(255,145,125,.07); }
 
 .results-screen .brand-lockup { margin-bottom: 2rem; }
 .winner-card { padding: 1.7rem 1rem; border: 1px solid rgba(241,185,74,.42); border-radius: 1rem; background: linear-gradient(145deg, #263b51, #15283d); text-align: center; box-shadow: var(--shadow); }

@@ -149,8 +149,7 @@
 
   function renderGame() {
     const wonTricks = state.entries.reduce((total, entry) => total + entry.tricks, 0);
-    const requiredTricks = state.round - (state.kraken ? 1 : 0);
-    const roundReady = wonTricks === requiredTricks;
+    const roundReady = wonTricks === state.round || wonTricks === state.round - 1;
 
     app.innerHTML = `
       <header class="game-nav shell">
@@ -188,36 +187,57 @@
               </article>`;
           }).join("")}
         </div>
-        <section class="kraken-card ${state.kraken ? "active" : ""}">
-          <button id="kraken-toggle" type="button" aria-pressed="${state.kraken}">
-            <span class="kraken-icon">◉</span>
-            <span><strong>Kraken struck</strong><small>One trick had no winner</small></span>
-            <i>${state.kraken ? "ON" : "OFF"}</i>
-          </button>
-        </section>
         <footer class="round-actions">
-          <p class="assignment ${roundReady ? "ready" : ""}">${wonTricks} of ${requiredTricks} winning tricks assigned ${roundReady ? "✓" : ""}</p>
+          <p class="assignment ${roundReady ? "ready" : ""}">${wonTricks} winning tricks assigned ${roundReady ? "✓" : `— needs ${state.round} or ${state.round - 1}`}</p>
           <button class="cta" id="score-round" ${roundReady ? "" : "disabled"}><span>${state.round === ROUND_COUNT ? "Finish voyage" : "Score round"}</span><b>→</b></button>
         </footer>
-      </section>`;
+      </section>
+      <dialog class="modal" id="kraken-dialog">
+        <div class="modal-icon">◉</div>
+        <p class="kicker">ONE TRICK UNCLAIMED</p>
+        <h2>Did the Kraken strike?</h2>
+        <p>Only ${state.round - 1} of ${state.round} tricks has a winner. Confirm that the Kraken cancelled the missing trick.</p>
+        <div class="modal-actions">
+          <button class="cta" id="confirm-kraken"><span>Yes, Kraken struck</span><b>→</b></button>
+          <button class="secondary" id="cancel-kraken">Go back</button>
+        </div>
+      </dialog>
+      <dialog class="modal" id="end-dialog">
+        <div class="modal-icon">⚑</div>
+        <p class="kicker">END VOYAGE</p>
+        <h2>What should happen?</h2>
+        <p>Final scores use completed rounds only. Restarting clears the scores and begins round one with this same crew.</p>
+        <div class="modal-actions">
+          <button class="cta" id="show-scores"><span>End & show scores</span><b>→</b></button>
+          <button class="danger-button" id="restart-game">Restart game</button>
+          <button class="secondary" id="cancel-end">Keep playing</button>
+        </div>
+      </dialog>`;
 
     document.querySelectorAll("[data-change]").forEach((button) => button.addEventListener("click", () => changeValue(button)));
     document.querySelectorAll("[data-toggle-bonus]").forEach((button) => button.addEventListener("click", () => {
       state.entries[Number(button.dataset.toggleBonus)].bonusOpen = !state.entries[Number(button.dataset.toggleBonus)].bonusOpen;
       render();
     }));
-    document.querySelector("#kraken-toggle").addEventListener("click", () => {
-      state.kraken = !state.kraken;
-      render();
+    document.querySelector("#score-round").addEventListener("click", () => {
+      if (wonTricks === state.round - 1) document.querySelector("#kraken-dialog").showModal();
+      else finishRound(false);
     });
-    document.querySelector("#score-round").addEventListener("click", finishRound);
+    document.querySelector("#confirm-kraken").addEventListener("click", () => finishRound(true));
+    document.querySelector("#cancel-kraken").addEventListener("click", () => document.querySelector("#kraken-dialog").close());
     document.querySelector("#undo-round").addEventListener("click", undoRound);
     document.querySelector("#end-game").addEventListener("click", () => {
-      if (confirm("End this voyage and clear its scores?")) {
-        state = freshState();
-        render();
-      }
+      document.querySelector("#end-dialog").showModal();
     });
+    document.querySelector("#show-scores").addEventListener("click", () => {
+      state.screen = "results";
+      render();
+    });
+    document.querySelector("#restart-game").addEventListener("click", restartWithSameCrew);
+    document.querySelector("#cancel-end").addEventListener("click", () => document.querySelector("#end-dialog").close());
+    document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    }));
   }
 
   function changeValue(button) {
@@ -236,15 +256,15 @@
     render();
   }
 
-  function finishRound() {
-    const required = state.round - (state.kraken ? 1 : 0);
+  function finishRound(krakenStruck) {
+    const required = state.round - (krakenStruck ? 1 : 0);
     const assigned = state.entries.reduce((total, entry) => total + entry.tricks, 0);
     if (assigned !== required) return;
     state.history.push({
       round: state.round,
       totals: [...state.totals],
       entries: structuredClone(state.entries),
-      kraken: state.kraken
+      kraken: krakenStruck
     });
     state.totals = state.totals.map((total, index) => total + scoreRound(state.entries[index]).total);
     if (state.round === ROUND_COUNT) state.screen = "results";
@@ -253,6 +273,16 @@
       state.entries = state.players.map(blankEntry);
       state.kraken = false;
     }
+    render();
+  }
+
+  function restartWithSameCrew() {
+    state.screen = "game";
+    state.round = 1;
+    state.totals = state.players.map(() => 0);
+    state.entries = state.players.map(blankEntry);
+    state.kraken = false;
+    state.history = [];
     render();
   }
 
